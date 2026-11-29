@@ -25,6 +25,13 @@ final class Plugin {
 	private static ?Plugin $instance = null;
 
 	/**
+	 * Frontend renderer, shared by the shortcode and the block.
+	 *
+	 * @var Frontend|null
+	 */
+	private ?Frontend $frontend = null;
+
+	/**
 	 * Returns the single plugin instance.
 	 */
 	public static function instance(): Plugin {
@@ -56,13 +63,38 @@ final class Plugin {
 		$flights   = new Flight_Api_Client( Settings::api_key() );
 		$rest      = new Rest_Controller( $airports, $checks, $engine, new Rate_Limiter(), $flights );
 
+		$this->frontend = new Frontend();
+
 		add_action( 'init', array( $this, 'load_textdomain' ) );
+
+		// Frontend: assets, shortcode.
+		add_action( 'init', array( $this->frontend, 'register_assets' ) );
+		add_action( 'init', array( $this, 'register_shortcode' ) );
+		add_action( 'wp_enqueue_scripts', array( $this->frontend, 'enqueue_early' ) );
 
 		// REST API.
 		add_action( 'rest_api_init', array( $rest, 'register_routes' ) );
 
 		// Scheduled jobs.
 		add_action( Cron::IMPORT_HOOK, array( $cron, 'handle_import' ) );
+	}
+
+	/**
+	 * The frontend renderer.
+	 */
+	public function frontend(): Frontend {
+		if ( null === $this->frontend ) {
+			$this->frontend = new Frontend();
+		}
+
+		return $this->frontend;
+	}
+
+	/**
+	 * Registers [eu261_checker]. Runs on `init`.
+	 */
+	public function register_shortcode(): void {
+		add_shortcode( Frontend::SHORTCODE, array( $this->frontend(), 'shortcode' ) );
 	}
 
 	/**
