@@ -39,6 +39,8 @@ final class Plugin {
 	 * Registers all hooks. Runs on `plugins_loaded`.
 	 */
 	public function boot(): void {
+		Schema::maybe_upgrade();
+
 		add_action( 'init', array( $this, 'load_textdomain' ) );
 	}
 
@@ -53,7 +55,16 @@ final class Plugin {
 	 * Runs once when the plugin is activated.
 	 */
 	public static function activate(): void {
-		// Tables, default options and cron events are added in later tasks.
+		Schema::install();
+
+		// add_option() does nothing if the option already exists, so
+		// re-activating keeps the site's settings.
+		add_option(
+			Settings::OPTION,
+			array_merge( Settings::defaults(), array( 'webhook_secret' => wp_generate_password( 32, false ) ) )
+		);
+
+		// Cron events are scheduled here from Task 5.
 	}
 
 	/**
