@@ -1,0 +1,6 @@
+.remember/
+node_modules/
+vendor/
+.DS_Store
+*.log
+.phpunit.cache/
