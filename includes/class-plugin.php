@@ -51,7 +51,7 @@ final class Plugin {
 		$airports = new Airport_Repository();
 		$checks   = new Check_Repository();
 		$importer = new Airport_Importer( $airports );
-		$cron     = new Cron( $importer );
+		$cron     = new Cron( $importer, $checks );
 
 		/**
 		 * Filters which ISO country codes count as EU261 territory.
@@ -77,6 +77,19 @@ final class Plugin {
 
 		// Scheduled jobs.
 		add_action( Cron::IMPORT_HOOK, array( $cron, 'handle_import' ) );
+		add_action( Cron::CLEANUP_HOOK, array( $cron, 'handle_cleanup' ) );
+
+		// Admin screens are only built in wp-admin.
+		if ( is_admin() ) {
+			$settings_page = new Admin\Settings_Page();
+			$tools_page    = new Admin\Tools_Page( $airports, $checks, $importer );
+
+			add_action( 'admin_menu', array( $settings_page, 'register_menu' ) );
+			add_action( 'admin_menu', array( $tools_page, 'register_menu' ) );
+			add_action( 'admin_init', array( $settings_page, 'register_settings' ) );
+			add_action( 'admin_post_' . Admin\Tools_Page::IMPORT_ACTION, array( $tools_page, 'handle_import_now' ) );
+			add_filter( 'plugin_action_links_' . plugin_basename( EU261DC_PLUGIN_FILE ), array( $settings_page, 'action_links' ) );
+		}
 	}
 
 	/**

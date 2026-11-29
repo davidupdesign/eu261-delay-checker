@@ -30,16 +30,25 @@ final class Cron {
 	private Airport_Importer $importer;
 
 	/**
+	 * Checks table access.
+	 *
+	 * @var Check_Repository
+	 */
+	private Check_Repository $checks;
+
+	/**
 	 * Creates the cron handler.
 	 *
 	 * @param Airport_Importer $importer Airport importer.
+	 * @param Check_Repository $checks   Checks table access.
 	 */
-	public function __construct( Airport_Importer $importer ) {
+	public function __construct( Airport_Importer $importer, Check_Repository $checks ) {
 		$this->importer = $importer;
+		$this->checks   = $checks;
 	}
 
 	/**
-	 * Schedules the recurring events. Runs on activation.
+	 * Schedules the recurring events: a weekly airport import and a daily log cleanup. Runs on activation.
 	 *
 	 * The first import is due immediately, so airports appear on the next page
 	 * load rather than in a week. Activation itself never downloads anything.
@@ -47,6 +56,10 @@ final class Cron {
 	public static function schedule(): void {
 		if ( ! wp_next_scheduled( self::IMPORT_HOOK ) ) {
 			wp_schedule_event( time(), 'weekly', self::IMPORT_HOOK );
+		}
+
+		if ( ! wp_next_scheduled( self::CLEANUP_HOOK ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', self::CLEANUP_HOOK );
 		}
 	}
 
@@ -64,5 +77,12 @@ final class Cron {
 	 */
 	public function handle_import(): void {
 		$this->importer->run();
+	}
+
+	/**
+	 * Handles the daily cleanup event: deletes checks older than the retention period.
+	 */
+	public function handle_cleanup(): void {
+		$this->checks->delete_older_than_days( max( 1, (int) Settings::get( 'retention_days' ) ) );
 	}
 }
