@@ -4,10 +4,40 @@
  * Vanilla JS, no build step. Talks only to the plugin's own REST routes;
  * eligibility is always decided on the server.
  */
-( () => {
+( ( root ) => {
 	'use strict';
 
-	const config = window.eu261dcChecker;
+	/**
+	 * The airport code from a field: a bare code ("tbs") or a label picked from
+	 * the list ("TBS – Tbilisi…"). Anything else, such as a city name like
+	 * "Las Palmas", is null rather than a guess ("LAS" is Las Vegas).
+	 */
+	const extractIata = ( value ) => {
+		const match = /^\s*([a-z]{3})\s*(?:[–-].*)?$/i.exec( value || '' );
+		return match ? match[ 1 ].toUpperCase() : null;
+	};
+
+	/** The server accepts delays up to 72 hours. */
+	const MAX_DELAY_MINUTES = 72 * 60;
+
+	/**
+	 * Total delay in minutes from the hours and minutes fields, or null when a
+	 * field isn't a whole number or the total is over 72 hours. Minutes over 59
+	 * are kept: "0 h 200 min" is 200 minutes.
+	 */
+	const delayMinutes = ( hours, minutes ) => {
+		const whole = ( value ) => ( /^\s*\d*\s*$/.test( String( value ) ) ? parseInt( value, 10 ) || 0 : NaN );
+		const total = whole( hours ) * 60 + whole( minutes );
+		return Number.isNaN( total ) || total > MAX_DELAY_MINUTES ? null : total;
+	};
+
+	// Pure helpers are exported when this file is loaded by Node's test runner.
+	if ( typeof module === 'object' && module.exports ) {
+		module.exports = { extractIata, delayMinutes };
+		return;
+	}
+
+	const config = root.eu261dcChecker;
 	if ( ! config ) {
 		return;
 	}
@@ -49,13 +79,18 @@
 		return url.toString();
 	};
 
-	const api = async ( path, { method = 'GET', params, body, signal } = {} ) => {
+	/**
+	 * Calls one of our routes. The nonce goes only to routes that need it:
+	 * WordPress rejects any request carrying an expired nonce, even on a public
+	 * route, so sending it to /airports would break search on a cached page.
+	 */
+	const api = async ( path, { method = 'GET', params, body, signal, nonce = true } = {} ) => {
 		const response = await fetch( endpoint( path, params ), {
 			method,
 			signal,
 			credentials: 'same-origin',
 			headers: {
-				'X-WP-Nonce': config.nonce,
+				...( nonce ? { 'X-WP-Nonce': config.nonce } : {} ),
 				...( body ? { 'Content-Type': 'application/json' } : {} ),
 			},
 			body: body ? JSON.stringify( body ) : undefined,
@@ -91,12 +126,6 @@
 		return error.message;
 	};
 
-	/** "TBS – Tbilisi…" or "tbs" → "TBS"; anything else → null. */
-	const extractIata = ( value ) => {
-		const match = /^\s*([a-z]{3})\b/i.exec( value || '' );
-		return match ? match[ 1 ].toUpperCase() : null;
-	};
-
 	const airportLabel = ( airport ) => `${ airport.iata } – ${ airport.name }, ${ airport.city } (${ airport.country })`;
 
 	const debounce = ( fn, wait ) => {
@@ -126,7 +155,7 @@
 		button.setAttribute( 'aria-busy', String( busy ) );
 	};
 
-	const renderResult = ( container, data, delayMinutes ) => {
+	const renderResult = ( container, data, delay ) => {
 		const amount = money.format( data.amount_eur );
 		const verdict = {
 			yes: format( t.verdictYes, amount ),
@@ -153,7 +182,7 @@
 					'dl',
 					{ class: 'eu261dc-pass__facts' },
 					el( 'div', {}, el( 'dt', {}, t.distance ), el( 'dd', {}, format( t.km, number.format( data.distance_km ) ) ) ),
-					el( 'div', {}, el( 'dt', {}, t.delay ), el( 'dd', {}, format( t.hoursMinutes, Math.floor( delayMinutes / 60 ), delayMinutes % 60 ) ) )
+					el( 'div', {}, el( 'dt', {}, t.delay ), el( 'dd', {}, format( t.hoursMinutes, Math.floor( delay / 60 ), delay % 60 ) ) )
 				)
 			),
 			el(
@@ -202,7 +231,7 @@
 			searchController?.abort();
 			searchController = new AbortController();
 			try {
-				const data = await api( 'airports', { params: { search: value }, signal: searchController.signal } );
+				const data = await api( 'airports', { params: { search: value }, signal: searchController.signal, nonce: false } );
 				list.replaceChildren( ...data.airports.map( ( airport ) => el( 'option', { value: airportLabel( airport ) } ) ) );
 			} catch ( e ) {
 				// Search is a convenience: a failed or aborted search just leaves the list as it was.
@@ -271,13 +300,15 @@
 				return showError( t.pickAirport, fields.arrival );
 			}
 
-			const hours = Math.max( 0, parseInt( fields.delay_hours.value, 10 ) || 0 );
-			const minutes = Math.min( 59, Math.max( 0, parseInt( fields.delay_mins.value, 10 ) || 0 ) );
-			const delayMinutes = hours * 60 + minutes;
+			const delay = delayMinutes( fields.delay_hours.value, fields.delay_mins.value );
+			if ( null === delay ) {
+				return showError( t.badDelay, fields.delay_hours );
+			}
+
 			const body = {
 				departure,
 				arrival,
-				delay_minutes: delayMinutes,
+				delay_minutes: delay,
 				airline_eu: fields.airline_eu.value,
 				source: fields.source.value,
 			};
@@ -293,7 +324,7 @@
 			setBusy( submit, true, t.checking );
 			try {
 				const data = await api( 'check', { method: 'POST', body } );
-				renderResult( result, data, delayMinutes );
+				renderResult( result, data, delay );
 			} catch ( e ) {
 				const field = 'arrival' === e.data?.field ? fields.arrival : 'departure' === e.data?.field ? fields.departure : null;
 				showError( errorMessage( e ), field );
@@ -305,4 +336,4 @@
 	};
 
 	document.querySelectorAll( '[data-eu261dc-checker]' ).forEach( init );
-} )();
+} )( typeof window !== 'undefined' ? window : globalThis );

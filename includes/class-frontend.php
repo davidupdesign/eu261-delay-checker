@@ -157,6 +157,7 @@ final class Frontend {
 			'i18n'          => array(
 				'pickAirport'    => __( 'Choose an airport from the list.', 'eu261-delay-checker' ),
 				'enterFlight'    => __( 'Enter the flight number and date first.', 'eu261-delay-checker' ),
+				'badDelay'       => __( 'Enter the delay as whole hours and minutes, up to 72 hours in total.', 'eu261-delay-checker' ),
 				'finding'        => __( 'Finding flight…', 'eu261-delay-checker' ),
 				'checking'       => __( 'Checking…', 'eu261-delay-checker' ),
 				/* translators: %s: flight number, e.g. LH2557. */

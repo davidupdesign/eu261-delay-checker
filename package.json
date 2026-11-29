@@ -10,7 +10,8 @@
 		"wp": "wp-env run cli wp",
 		"composer": "wp-env run cli --env-cwd=wp-content/plugins/eu261-delay-checker composer",
 		"lint:php": "wp-env run cli --env-cwd=wp-content/plugins/eu261-delay-checker vendor/bin/phpcs",
-		"test:php": "wp-env run cli --env-cwd=wp-content/plugins/eu261-delay-checker vendor/bin/phpunit"
+		"test:php": "wp-env run cli --env-cwd=wp-content/plugins/eu261-delay-checker vendor/bin/phpunit",
+		"test:js": "node --test tests/js/*.test.js"
 	},
 	"devDependencies": {
 		"@wordpress/env": "^12.2.0"

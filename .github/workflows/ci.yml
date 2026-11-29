@@ -36,7 +36,7 @@ jobs:
         run: vendor/bin/phpunit
 
   js:
-    name: JavaScript syntax
+    name: JavaScript
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,3 +44,4 @@ jobs:
         with:
           node-version: 22
       - run: node --check assets/js/checker.js && node --check blocks/checker/index.js
+      - run: node --test tests/js/*.test.js
