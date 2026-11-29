@@ -21,7 +21,9 @@ amount, the distance, and a plain-language reason for each step of the decision.
   [OurAirports](https://ourairports.com/data/) dataset into a custom table.
 - **Optional flight lookup**: with an [AviationStack](https://aviationstack.com/)
   key, a flight number and date fill in the route and arrival delay. The key stays
-  on the server; responses are cached and the free plan's quota is protected.
+  on the server and responses are cached. Only today's and yesterday's flights are
+  looked up (the free plan has no history), and a monthly budget plus a per-visitor
+  daily limit keep the site inside the free plan's 100 requests.
 - **Signed webhooks** for eligible results, for a CRM or an automation tool,
   delivered in the background with retries.
 - **Admin screens** for settings and for the airport import and recent checks log.
@@ -49,7 +51,7 @@ plain PHP with no WordPress calls, and is covered by unit tests.
 | Distance | Great-circle distance between the airports | Article 7(4) |
 | Amount | Up to 1,500 km: €250. 1,500–3,500 km: €400. Over 3,500 km: €600. Flights within the EU over 1,500 km: €400. | Article 7(1) |
 | Threshold | Arrival delay of 3 hours or more | CJEU, *Sturgeon* (C-402/07) |
-| Reduction | Flights over 3,500 km delayed 3–4 hours: 50% | Article 7(2) |
+| Reduction | Flights over 3,500 km delayed 3–4 hours: the airline may pay 50%, so the checker shows that lower figure | Article 7(2)(c) |
 
 A worked example that matters for a Georgian travel company: **Tbilisi → Munich,
 2,688 km, 3 h 20 min late**. On Lufthansa that's €400. On a Georgian airline it's
@@ -155,7 +157,7 @@ plugin attaches to WordPress. Each class has one job:
 | Activation, deactivation, uninstall | main file, `uninstall.php` | Create tables on activation, stop cron on deactivation, remove all data only on uninstall. |
 | `$wpdb` and `dbDelta` | `class-schema.php`, repositories | Two custom tables. Airports are reference data and checks are a log; neither fits posts or post meta. Every query is prepared, `LIKE` terms go through `esc_like`, and table names use the `%i` placeholder. |
 | Options API | `class-settings.php` | One `eu261dc_settings` array, read with defaults. |
-| Transients | flight client, rate limiter, importer | A TTL cache for API responses (30 days once a flight has landed, 15 minutes otherwise), rate-limit counters, and an import lock. |
+| Transients | flight client, rate limiter, importer | A TTL cache for API responses (30 days once a flight has landed, 15 minutes otherwise), rate-limit counters, an import lock, and a "quota used up" flag. The monthly lookup budget is an option. |
 | WP-Cron | `class-cron.php`, webhooks | Weekly airport import, daily log cleanup, background webhook delivery with retries. |
 | REST API | `class-rest-controller.php` | `GET /airports`, `POST /check`, `GET /flight`, with argument schemas and `permission_callback`s. |
 | HTTP API | importer, flight client, webhooks | `download_url()` for the CSV, `wp_remote_get()` for the API, and `wp_safe_remote_post()` for webhooks, which refuses private network addresses. |
@@ -175,6 +177,7 @@ plugin attaches to WordPress. Each class has one job:
 | `eu261dc_check_completed` | action | `int $check_id`, `array $result` |
 | `eu261dc_rate_limits` | filter | `array $limits`: bucket ⇒ `[ max, window seconds ]` |
 | `eu261dc_client_ip` | filter | `string $ip`, for sites behind a trusted proxy |
+| `eu261dc_monthly_lookup_budget` | filter | `int $budget`: AviationStack requests per month (default 90) |
 | `eu261dc_json_ld` | filter | `array $data`: the schema.org object |
 
 Themes can restyle the checker by overriding its CSS custom properties
@@ -200,27 +203,33 @@ function isFromEu261Checker( rawBody, signatureHeader, secret ) {
 - **Input** is validated by REST argument schemas and sanitized before use. **Output** is
   escaped where it's printed (`esc_html`, `esc_attr`, `esc_url`). The JS writes API data
   with `textContent` only.
-- `/airports` is public by design. `/check` and `/flight` require the page's REST nonce
-  so other sites can't drive them through a visitor's browser. All three are
-  rate-limited per visitor.
+- `/airports` is public by design and is called without a nonce. `/check` and `/flight`
+  require the page's REST nonce, so other sites can't trigger them through a visitor's
+  browser (CSRF). That isn't an anti-bot measure, since logged-out visitors all share
+  the same nonce, which is why all three routes are also rate-limited per visitor.
+  Rate-limit counters are keyed by a salted hash of the IP (`wp_hash()`), never the IP.
 - The AviationStack key never reaches the browser. API failures return only a fixed
   error code, so nothing the provider echoes back can leak. The settings page never
   prints the saved key.
 - Checks store no names, emails or IP addresses, and are deleted after a configurable
   retention period (90 days by default).
-- Known trade-off: a full-page cache can serve an expired nonce. The checker then asks
-  the visitor to reload the page. Exclude checker pages from page caching, or keep the
-  cache lifetime under 12 hours.
+- Known trade-offs: a full-page cache can serve an expired nonce. Airport search still
+  works, and a check asks the visitor to reload the page; excluding checker pages from
+  page caching avoids it. Rate limits use transients, which are not atomic, so a burst
+  of simultaneous requests can slightly exceed a limit; atomic counters would need
+  `wp_cache_incr()` with a persistent object cache.
 
 ## Development
 
 ```bash
 npm run lint:php    # PHP_CodeSniffer with WordPress Coding Standards
-npm run test:php    # PHPUnit: rules engine, distance, territory, importer, API parsing, webhooks
+npm run test:php    # PHPUnit: rules engine, distance, territory, importer, API parsing, quota, webhooks
+npm run test:js     # Node's test runner: airport code parsing and delay maths in checker.js
 npm run wp -- …     # WP-CLI in the wp-env container
 ```
 
-CI runs PHPCS and PHPUnit on PHP 8.1 and 8.3 on every push.
+CI runs PHPCS and PHPUnit on PHP 8.1 and 8.3, and the JavaScript tests, on pushes to
+`main` and on pull requests.
 
 ## Data and licences
 
