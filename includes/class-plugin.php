@@ -75,6 +75,11 @@ final class Plugin {
 		// REST API.
 		add_action( 'rest_api_init', array( $rest, 'register_routes' ) );
 
+		// Webhooks: react to our own event, deliver later through WP-Cron.
+		$webhooks = new Webhook_Dispatcher( $checks );
+		add_action( 'eu261dc_check_completed', array( $webhooks, 'on_check_completed' ), 10, 2 );
+		add_action( Webhook_Dispatcher::HOOK, array( $webhooks, 'send' ), 10, 2 );
+
 		// Scheduled jobs.
 		add_action( Cron::IMPORT_HOOK, array( $cron, 'handle_import' ) );
 		add_action( Cron::CLEANUP_HOOK, array( $cron, 'handle_cleanup' ) );
