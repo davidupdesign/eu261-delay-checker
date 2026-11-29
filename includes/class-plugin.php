@@ -71,6 +71,10 @@ final class Plugin {
 		add_action( 'init', array( $this->frontend, 'register_assets' ) );
 		add_action( 'init', array( $this, 'register_shortcode' ) );
 		add_action( 'wp_enqueue_scripts', array( $this->frontend, 'enqueue_early' ) );
+		add_action( 'wp_head', array( $this->frontend, 'print_json_ld' ) );
+
+		// Block: registered after the assets (priority 20), since block.json refers to the style handle.
+		add_action( 'init', array( $this, 'register_block' ), 20 );
 
 		// REST API.
 		add_action( 'rest_api_init', array( $rest, 'register_routes' ) );
@@ -106,6 +110,13 @@ final class Plugin {
 		}
 
 		return $this->frontend;
+	}
+
+	/**
+	 * Registers the block from its block.json. Runs on `init`.
+	 */
+	public function register_block(): void {
+		register_block_type( EU261DC_PLUGIN_DIR . 'blocks/checker' );
 	}
 
 	/**

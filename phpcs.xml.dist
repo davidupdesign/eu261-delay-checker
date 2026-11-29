@@ -19,6 +19,11 @@
 	<config name="testVersion" value="8.1-"/>
 
 	<rule ref="WordPress"/>
+
+	<!-- index.asset.php is the file name WordPress looks for next to a block script. -->
+	<rule ref="WordPress.Files.FileName.NotHyphenatedLowercase">
+		<exclude-pattern>*/blocks/*/index.asset.php</exclude-pattern>
+	</rule>
 	<rule ref="PHPCompatibilityWP"/>
 
 	<rule ref="WordPress.WP.I18n">

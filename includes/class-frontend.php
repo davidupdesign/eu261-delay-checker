@@ -68,6 +68,44 @@ final class Frontend {
 	}
 
 	/**
+	 * Prints schema.org JSON-LD describing the checker, on pages that contain it.
+	 * Runs on `wp_head`.
+	 */
+	public function print_json_ld(): void {
+		if ( ! $this->page_has_checker() ) {
+			return;
+		}
+
+		$data = array(
+			'@context'            => 'https://schema.org',
+			'@type'               => 'WebApplication',
+			'name'                => __( 'EU261 flight delay compensation checker', 'eu261-delay-checker' ),
+			'description'         => __( 'Check whether a delayed flight qualifies for compensation under EU Regulation 261/2004, and how much.', 'eu261-delay-checker' ),
+			'url'                 => get_permalink(),
+			'applicationCategory' => 'TravelApplication',
+			'operatingSystem'     => 'Any',
+			'offers'              => array(
+				'@type'         => 'Offer',
+				'price'         => '0',
+				'priceCurrency' => 'EUR',
+			),
+		);
+
+		/**
+		 * Filters the checker's JSON-LD before it is printed.
+		 *
+		 * @param array $data schema.org data.
+		 */
+		$data = apply_filters( 'eu261dc_json_ld', $data );
+
+		// JSON_HEX_TAG turns < and > into \u003C / \u003E, so no value can close the script tag.
+		wp_print_inline_script_tag(
+			(string) wp_json_encode( $data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP ),
+			array( 'type' => 'application/ld+json' )
+		);
+	}
+
+	/**
 	 * Shortcode callback for [eu261_checker title="..."].
 	 *
 	 * @param array|string $atts Shortcode attributes (an empty string when there are none).

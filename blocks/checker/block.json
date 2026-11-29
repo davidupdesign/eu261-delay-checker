@@ -1,0 +1,25 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "eu261dc/checker",
+	"version": "1.0.0",
+	"title": "EU261 Delay Checker",
+	"category": "widgets",
+	"icon": "clock",
+	"description": "Lets visitors check whether a delayed flight qualifies for EU261 compensation.",
+	"keywords": [ "flight", "delay", "compensation", "EU261" ],
+	"textdomain": "eu261-delay-checker",
+	"attributes": {
+		"title": {
+			"type": "string",
+			"default": ""
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide" ]
+	},
+	"editorScript": "file:./index.js",
+	"style": "eu261dc-checker",
+	"render": "file:./render.php"
+}
