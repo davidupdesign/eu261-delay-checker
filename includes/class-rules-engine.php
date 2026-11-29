@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * - Scope: Regulation (EC) 261/2004, Article 3(1).
  * - Amounts and distance bands: Article 7(1).
- * - 50% reduction: Article 7(2), applied to long delays as the Court did in Sturgeon.
+ * - 50% reduction: Article 7(2)(c), which the Court applied to delays in Sturgeon.
  * - Compensation for delays of 3 hours or more: CJEU, Sturgeon (C-402/07 and C-432/07).
  */
 final class Rules_Engine {
@@ -34,7 +34,9 @@ final class Rules_Engine {
 	public const DELAY_THRESHOLD = 180;
 
 	/**
-	 * Below this delay (minutes), long-haul compensation is halved.
+	 * Up to and including this delay (minutes), the airline may halve long-haul
+	 * compensation: Article 7(2)(c) applies when arrival "does not exceed" the
+	 * scheduled time by four hours.
 	 */
 	public const REDUCTION_UNTIL = 240;
 
@@ -103,8 +105,9 @@ final class Rules_Engine {
 		$reasons[] = 'delay_over_3h';
 		$amount    = self::AMOUNTS[ $band ];
 
-		// Article 7(2): long-haul delays under 4 hours are paid at 50%.
-		if ( 'long' === $band && $input->delay_minutes < self::REDUCTION_UNTIL ) {
+		// Article 7(2): for long-haul delays of up to 4 hours the airline may pay 50%.
+		// The checker shows that lower figure, so it never overstates a claim.
+		if ( 'long' === $band && $input->delay_minutes <= self::REDUCTION_UNTIL ) {
 			$amount    = intdiv( $amount, 2 );
 			$reasons[] = 'reduced_50';
 		}

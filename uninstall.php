@@ -16,6 +16,7 @@ EU261_Delay_Checker\Schema::drop();
 
 delete_option( EU261_Delay_Checker\Settings::OPTION );
 delete_option( EU261_Delay_Checker\Airport_Importer::STATUS_OPTION );
+delete_option( EU261_Delay_Checker\Flight_Api_Client::BUDGET_OPTION );
 
 global $wpdb;
 

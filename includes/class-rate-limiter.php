@@ -13,10 +13,13 @@ defined( 'ABSPATH' ) || exit;
  * Fixed-window rate limits stored in transients.
  *
  * Each visitor and bucket gets a counter that resets when its window ends.
- * The visitor is identified by an MD5 of their IP, so no IP address is stored.
- * Without a persistent object cache, transients live in the options table and
- * two simultaneous requests can both pass; that is acceptable for abuse
- * protection on a small site.
+ * The visitor is identified by wp_hash() of their IP: an HMAC keyed with the
+ * site's secret salts, so the stored key can't be reversed into an address.
+ *
+ * Known limits, acceptable for abuse protection on a small site: the
+ * read-then-write on a transient is not atomic, so two simultaneous requests
+ * can both pass (atomic counting would need wp_cache_incr() with a persistent
+ * object cache), and each IPv6 address gets its own bucket.
  */
 final class Rate_Limiter {
 
@@ -26,7 +29,7 @@ final class Rate_Limiter {
 	public const LIMITS = array(
 		'airports' => array( 60, 60 ),
 		'check'    => array( 10, 60 ),
-		'flight'   => array( 5, 3600 ),
+		'flight'   => array( 10, DAY_IN_SECONDS ),
 	);
 
 	/**
@@ -49,7 +52,7 @@ final class Rate_Limiter {
 
 		[ $max, $window ] = $limits[ $bucket ];
 
-		$key   = 'eu261dc_rl_' . $bucket . '_' . md5( self::client_ip() );
+		$key   = 'eu261dc_rl_' . $bucket . '_' . wp_hash( self::client_ip() );
 		$now   = time();
 		$state = get_transient( $key );
 

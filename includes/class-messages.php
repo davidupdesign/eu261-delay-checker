@@ -46,7 +46,7 @@ final class Messages {
 			case 'delay_over_3h':
 				return __( 'You arrived 3 hours or more late, which qualifies for compensation.', 'eu261-delay-checker' );
 			case 'reduced_50':
-				return __( 'For flights over 3,500 km, a delay of 3 to 4 hours is paid at 50%.', 'eu261-delay-checker' );
+				return __( 'For flights over 3,500 km delayed 3 to 4 hours, the airline may pay 50%, so the amount shown is that lower figure.', 'eu261-delay-checker' );
 			default:
 				return $code;
 		}
@@ -76,6 +76,8 @@ final class Messages {
 				return __( 'We could not find that flight on that date. Live lookup only covers recent flights, so please enter the delay yourself.', 'eu261-delay-checker' );
 			case 'eu261dc_lookup_quota':
 				return __( 'Flight lookup has reached its monthly limit. Please enter the delay yourself.', 'eu261-delay-checker' );
+			case 'eu261dc_lookup_too_old':
+				return __( 'Live lookup only covers today\'s and yesterday\'s flights. Please enter the delay yourself.', 'eu261-delay-checker' );
 			case 'eu261dc_lookup_busy':
 				return __( 'Flight lookup is busy. Try again in a minute, or enter the delay yourself.', 'eu261-delay-checker' );
 			case 'eu261dc_lookup_disabled':

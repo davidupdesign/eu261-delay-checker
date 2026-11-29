@@ -32,6 +32,20 @@ final class Plugin {
 	private ?Frontend $frontend = null;
 
 	/**
+	 * Airports table access.
+	 *
+	 * @var Airport_Repository
+	 */
+	private Airport_Repository $airports;
+
+	/**
+	 * Checks table access.
+	 *
+	 * @var Check_Repository
+	 */
+	private Check_Repository $checks;
+
+	/**
 	 * Returns the single plugin instance.
 	 */
 	public static function instance(): Plugin {
@@ -48,22 +62,14 @@ final class Plugin {
 	public function boot(): void {
 		Schema::maybe_upgrade();
 
-		$airports = new Airport_Repository();
-		$checks   = new Check_Repository();
+		$this->airports = new Airport_Repository();
+		$this->checks   = new Check_Repository();
+		$this->frontend = new Frontend();
+
+		$airports = $this->airports;
+		$checks   = $this->checks;
 		$importer = new Airport_Importer( $airports );
 		$cron     = new Cron( $importer, $checks );
-
-		/**
-		 * Filters which ISO country codes count as EU261 territory.
-		 *
-		 * @param string[] $codes ISO 3166-1 alpha-2 codes.
-		 */
-		$territory = new Eu_Territory( apply_filters( 'eu261dc_eu_country_codes', Eu_Territory::DEFAULT_CODES ) );
-		$engine    = new Rules_Engine( $territory );
-		$flights   = new Flight_Api_Client( Settings::api_key() );
-		$rest      = new Rest_Controller( $airports, $checks, $engine, new Rate_Limiter(), $flights );
-
-		$this->frontend = new Frontend();
 
 		add_action( 'init', array( $this, 'load_textdomain' ) );
 
@@ -77,7 +83,7 @@ final class Plugin {
 		add_action( 'init', array( $this, 'register_block' ), 20 );
 
 		// REST API.
-		add_action( 'rest_api_init', array( $rest, 'register_routes' ) );
+		add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
 
 		// Webhooks: react to our own event, deliver later through WP-Cron.
 		$webhooks = new Webhook_Dispatcher( $checks );
@@ -110,6 +116,32 @@ final class Plugin {
 		}
 
 		return $this->frontend;
+	}
+
+	/**
+	 * Builds the REST controller and registers its routes. Runs on `rest_api_init`.
+	 *
+	 * The rules engine is built here rather than in boot(), because boot() runs
+	 * before the theme loads: filters a theme adds in functions.php, such as
+	 * eu261dc_eu_country_codes, must be in place by the time this runs.
+	 */
+	public function register_rest_routes(): void {
+		/**
+		 * Filters which ISO country codes count as EU261 territory.
+		 *
+		 * @param string[] $codes ISO 3166-1 alpha-2 codes.
+		 */
+		$territory = new Eu_Territory( apply_filters( 'eu261dc_eu_country_codes', Eu_Territory::DEFAULT_CODES ) );
+
+		$controller = new Rest_Controller(
+			$this->airports,
+			$this->checks,
+			new Rules_Engine( $territory ),
+			new Rate_Limiter(),
+			new Flight_Api_Client( Settings::api_key() )
+		);
+
+		$controller->register_routes();
 	}
 
 	/**

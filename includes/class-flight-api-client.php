@@ -22,8 +22,16 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Flight_Api_Client {
 
-	public const ENDPOINT     = 'https://api.aviationstack.com/v1/flights';
-	public const THROTTLE_KEY = 'eu261dc_aviationstack_throttle';
+	public const ENDPOINT      = 'https://api.aviationstack.com/v1/flights';
+	public const THROTTLE_KEY  = 'eu261dc_aviationstack_throttle';
+	public const BUDGET_OPTION = 'eu261dc_lookup_budget';
+	public const EXHAUSTED_KEY = 'eu261dc_lookup_exhausted';
+
+	/**
+	 * API requests the site may spend per calendar month. The free plan allows
+	 * 100; the rest is headroom for testing. Filterable for paid plans.
+	 */
+	public const DEFAULT_MONTHLY_BUDGET = 90;
 
 	/**
 	 * HTTP status our REST route returns for each failure code. Provider-side
@@ -33,6 +41,7 @@ final class Flight_Api_Client {
 		'eu261dc_lookup_not_found'    => 404,
 		'eu261dc_lookup_unauthorized' => 502,
 		'eu261dc_lookup_quota'        => 503,
+		'eu261dc_lookup_too_old'      => 422,
 		'eu261dc_lookup_bad_response' => 502,
 		'eu261dc_lookup_unavailable'  => 502,
 	);
@@ -68,11 +77,22 @@ final class Flight_Api_Client {
 	 * @return array|WP_Error Normalized flight (see normalize()) or an error safe to show visitors.
 	 */
 	public function lookup( string $flight_iata, string $date ): array|WP_Error {
+		// The free plan only has current flights, so an older date would waste a request.
+		if ( ! self::is_recent( $date, wp_date( 'Y-m-d' ) ) ) {
+			return $this->to_result( self::failure( 'eu261dc_lookup_too_old' ) );
+		}
+
 		$cache_key = 'eu261dc_flight_' . md5( $flight_iata . '|' . $date );
 		$cached    = get_transient( $cache_key );
 
 		if ( is_array( $cached ) ) {
 			return $this->to_result( $cached );
+		}
+
+		// Site-wide quota protection: stop once the provider has said the month's
+		// quota is used up, or once this site's own monthly budget is spent.
+		if ( get_transient( self::EXHAUSTED_KEY ) || ! $this->spend_from_budget() ) {
+			return $this->to_result( self::failure( 'eu261dc_lookup_quota' ) );
 		}
 
 		// The provider allows one request a minute on the free plan.
@@ -105,9 +125,73 @@ final class Flight_Api_Client {
 			);
 		}
 
+		if ( ! $parsed['ok'] && 'eu261dc_lookup_quota' === $parsed['code'] ) {
+			// No point asking again until the provider's quota resets on the 1st.
+			set_transient( self::EXHAUSTED_KEY, 1, max( HOUR_IN_SECONDS, strtotime( 'first day of next month 00:00 UTC' ) - time() ) );
+		}
+
 		set_transient( $cache_key, $parsed, self::cache_ttl( $parsed ) );
 
 		return $this->to_result( $parsed );
+	}
+
+	/**
+	 * Whether a flight date is today or yesterday, the only dates the free plan covers.
+	 *
+	 * @param string $date  Flight date, Y-m-d.
+	 * @param string $today Today's date in the site's timezone, Y-m-d.
+	 */
+	public static function is_recent( string $date, string $today ): bool {
+		$yesterday = gmdate( 'Y-m-d', (int) strtotime( $today . ' 00:00 UTC -1 day' ) );
+
+		return $date >= $yesterday && $date <= $today;
+	}
+
+	/**
+	 * Requests left this month.
+	 *
+	 * @param array  $state  Stored budget: [ 'month' => 'Y-m', 'used' => int ].
+	 * @param string $month  Current month, Y-m.
+	 * @param int    $budget Monthly budget.
+	 */
+	public static function budget_left( array $state, string $month, int $budget ): int {
+		$used = ( $state['month'] ?? '' ) === $month ? (int) ( $state['used'] ?? 0 ) : 0;
+
+		return max( 0, $budget - $used );
+	}
+
+	/**
+	 * Counts one request against this month's budget.
+	 *
+	 * @return bool False when the budget is already spent.
+	 */
+	private function spend_from_budget(): bool {
+		$month = gmdate( 'Y-m' );
+		$state = get_option( self::BUDGET_OPTION, array() );
+		$state = is_array( $state ) ? $state : array();
+
+		/**
+		 * Filters how many AviationStack requests the site may make per month.
+		 *
+		 * @param int $budget Requests per calendar month.
+		 */
+		$budget = (int) apply_filters( 'eu261dc_monthly_lookup_budget', self::DEFAULT_MONTHLY_BUDGET );
+
+		$left = self::budget_left( $state, $month, $budget );
+		if ( $left < 1 ) {
+			return false;
+		}
+
+		update_option(
+			self::BUDGET_OPTION,
+			array(
+				'month' => $month,
+				'used'  => $budget - $left + 1,
+			),
+			false
+		);
+
+		return true;
 	}
 
 	/**

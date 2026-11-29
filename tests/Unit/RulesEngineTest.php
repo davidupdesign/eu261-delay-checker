@@ -113,9 +113,11 @@ final class RulesEngineTest extends TestCase {
 	}
 
 	public function test_delay_boundaries(): void {
+		// Article 7(2)(c): the 50% reduction applies when the delay "does not exceed" four hours.
 		$this->assertSame( 300, $this->check( 'FRA', 'JFK', 180, 'yes' )->amount_eur );
 		$this->assertSame( 300, $this->check( 'FRA', 'JFK', 239, 'yes' )->amount_eur );
-		$this->assertSame( 600, $this->check( 'FRA', 'JFK', 240, 'yes' )->amount_eur );
+		$this->assertSame( 300, $this->check( 'FRA', 'JFK', 240, 'yes' )->amount_eur );
+		$this->assertSame( 600, $this->check( 'FRA', 'JFK', 241, 'yes' )->amount_eur );
 	}
 
 	public function test_band_boundaries(): void {

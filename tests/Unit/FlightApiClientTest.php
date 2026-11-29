@@ -80,4 +80,19 @@ final class FlightApiClientTest extends TestCase {
 	public function test_server_error_is_bad_response(): void {
 		$this->assertSame( 'eu261dc_lookup_bad_response', Flight_Api_Client::parse_response( 503, '', '2026-11-29' )['code'] );
 	}
+
+	public function test_only_todays_and_yesterdays_flights_are_looked_up(): void {
+		// The free plan has no historical data, so older dates would waste a request.
+		$this->assertTrue( Flight_Api_Client::is_recent( '2026-11-29', '2026-11-29' ) );
+		$this->assertTrue( Flight_Api_Client::is_recent( '2026-11-28', '2026-11-29' ) );
+		$this->assertFalse( Flight_Api_Client::is_recent( '2026-11-27', '2026-11-29' ) );
+		$this->assertTrue( Flight_Api_Client::is_recent( '2026-02-28', '2026-03-01' ) );
+	}
+
+	public function test_monthly_budget_left(): void {
+		$this->assertSame( 90, Flight_Api_Client::budget_left( array(), '2026-11', 90 ) );
+		$this->assertSame( 1, Flight_Api_Client::budget_left( array( 'month' => '2026-11', 'used' => 89 ), '2026-11', 90 ) );
+		$this->assertSame( 0, Flight_Api_Client::budget_left( array( 'month' => '2026-11', 'used' => 95 ), '2026-11', 90 ) );
+		$this->assertSame( 90, Flight_Api_Client::budget_left( array( 'month' => '2026-10', 'used' => 90 ), '2026-11', 90 ), 'A new month starts a new budget.' );
+	}
 }
