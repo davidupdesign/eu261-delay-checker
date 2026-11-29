@@ -4,3 +4,4 @@ vendor/
 .DS_Store
 *.log
 .phpunit.cache/
+.wp-env.override.json
