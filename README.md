@@ -8,7 +8,9 @@ compensation under EU Regulation 261/2004, and how much.
 ![WordPress 6.5+](https://img.shields.io/badge/WordPress-6.5%2B-21759b)
 ![License GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-blue)
 
-![Demo: checking a Tbilisi to Munich flight delayed 3 h 20 min returns €400](docs/screenshots/demo.gif)
+<p align="center">
+  <img src="docs/screenshots/demo.gif" width="560" alt="Demo: checking a Tbilisi to Munich flight delayed 3 h 20 min returns €400">
+</p>
 
 ## What it does
 
@@ -32,13 +34,28 @@ amount, the distance, and a plain-language reason for each step of the decision.
 - Mobile-first, keyboard accessible, and it loads its CSS and JS only on pages
   that use it.
 
-| Desktop result | Mobile, airline unknown |
-| --- | --- |
-| ![Result card for TBS to MUC: €400 per passenger](docs/screenshots/result-desktop.png) | ![Mobile result for JFK to FRA: €600 if the airline is EU-based](docs/screenshots/result-mobile-depends.png) |
+<table>
+  <tr>
+    <th>Desktop result</th>
+    <th>Mobile, airline unknown</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/screenshots/result-desktop.png" width="460" alt="Result card for TBS to MUC: €400 per passenger"></td>
+    <td valign="top"><img src="docs/screenshots/result-mobile-depends.png" width="204" alt="Mobile result for JFK to FRA: €600 if the airline is EU-based"></td>
+  </tr>
+</table>
 
-| Block editor | Settings | Tools |
-| --- | --- | --- |
-| ![The block in the editor with a Title setting](docs/screenshots/block-editor.png) | ![Settings page](docs/screenshots/admin-settings.png) | ![Tools page with airport import status and recent checks](docs/screenshots/admin-tools.png) |
+**In the block editor**, with the block's Title setting in the sidebar:
+
+![The block in the editor with a Title setting](docs/screenshots/block-editor.png)
+
+**Settings**, under Settings → EU261 Checker:
+
+![Settings page with the flight lookup, webhook and check log settings](docs/screenshots/admin-settings.png)
+
+**Tools**, under Tools → EU261 Checker:
+
+![Tools page with airport import status and recent checks](docs/screenshots/admin-tools.png)
 
 ## How the rules work
 
