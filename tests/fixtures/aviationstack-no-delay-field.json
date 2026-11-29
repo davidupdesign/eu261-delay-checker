@@ -1,0 +1,13 @@
+{
+	"pagination": { "limit": 100, "offset": 0, "count": 1, "total": 1 },
+	"data": [
+		{
+			"flight_date": "2026-11-29",
+			"flight_status": "landed",
+			"departure": { "iata": "TBS", "scheduled": "2026-11-29T04:50:00+00:00", "delay": null },
+			"arrival": { "iata": "MUC", "scheduled": "2026-11-29T06:30:00+00:00", "actual": "2026-11-29T09:45:00+00:00", "delay": null },
+			"airline": { "name": "Lufthansa", "iata": "LH" },
+			"flight": { "number": "2557", "iata": "LH2557" }
+		}
+	]
+}

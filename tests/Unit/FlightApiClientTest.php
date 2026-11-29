@@ -1,0 +1,83 @@
+<?php
+
+use EU261_Delay_Checker\Flight_Api_Client;
+use PHPUnit\Framework\TestCase;
+
+final class FlightApiClientTest extends TestCase {
+
+	private function fixture( string $name ): string {
+		return file_get_contents( __DIR__ . '/../fixtures/aviationstack-' . $name . '.json' );
+	}
+
+	public function test_landed_flight_is_normalized(): void {
+		$r = Flight_Api_Client::parse_response( 200, $this->fixture( 'landed' ), '2026-11-29' );
+
+		$this->assertTrue( $r['ok'] );
+		$this->assertSame( 'LH2557', $r['flight']['flight_iata'] );
+		$this->assertSame( '2026-11-29', $r['flight']['date'] );
+		$this->assertSame( 'landed', $r['flight']['status'] );
+		$this->assertSame( 'Lufthansa', $r['flight']['airline'] );
+		$this->assertSame( 'TBS', $r['flight']['departure_iata'] );
+		$this->assertSame( 'MUC', $r['flight']['arrival_iata'] );
+		$this->assertSame( 195, $r['flight']['delay_minutes'] );
+	}
+
+	public function test_record_for_the_requested_date_is_picked(): void {
+		$r = Flight_Api_Client::parse_response( 200, $this->fixture( 'landed' ), '2026-11-28' );
+
+		$this->assertSame( 10, $r['flight']['delay_minutes'] );
+	}
+
+	public function test_delay_computed_from_timestamps_when_missing(): void {
+		$r = Flight_Api_Client::parse_response( 200, $this->fixture( 'no-delay-field' ), '2026-11-29' );
+
+		$this->assertSame( 195, $r['flight']['delay_minutes'] );
+	}
+
+	public function test_delay_is_null_when_it_cannot_be_known(): void {
+		$flight = Flight_Api_Client::normalize(
+			array(
+				'flight_date'   => '2026-11-29',
+				'flight_status' => 'active',
+				'arrival'       => array( 'iata' => 'MUC', 'scheduled' => '2026-11-29T06:30:00+00:00' ),
+				'departure'     => array( 'iata' => 'TBS' ),
+				'flight'        => array( 'iata' => 'LH2557' ),
+			)
+		);
+
+		$this->assertNull( $flight['delay_minutes'] );
+	}
+
+	public function test_record_for_other_date_is_not_found(): void {
+		$r = Flight_Api_Client::parse_response( 200, $this->fixture( 'landed' ), '2026-11-27' );
+
+		$this->assertSame( array( 'ok' => false, 'code' => 'eu261dc_lookup_not_found' ), $r );
+	}
+
+	public function test_empty_data_is_not_found(): void {
+		$r = Flight_Api_Client::parse_response( 200, $this->fixture( 'empty' ), '2026-11-29' );
+
+		$this->assertSame( 'eu261dc_lookup_not_found', $r['code'] );
+	}
+
+	public function test_invalid_key_is_unauthorized_and_leaks_nothing(): void {
+		$r = Flight_Api_Client::parse_response( 401, $this->fixture( 'invalid-key' ), '2026-11-29' );
+
+		$this->assertSame( array( 'ok' => false, 'code' => 'eu261dc_lookup_unauthorized' ), $r );
+	}
+
+	public function test_quota_reached(): void {
+		$r = Flight_Api_Client::parse_response( 429, $this->fixture( 'quota' ), '2026-11-29' );
+
+		$this->assertSame( 'eu261dc_lookup_quota', $r['code'] );
+	}
+
+	public function test_garbage_body_is_bad_response(): void {
+		$this->assertSame( 'eu261dc_lookup_bad_response', Flight_Api_Client::parse_response( 200, '<html>oops</html>', '2026-11-29' )['code'] );
+		$this->assertSame( 'eu261dc_lookup_bad_response', Flight_Api_Client::parse_response( 200, '{"foo":1}', '2026-11-29' )['code'] );
+	}
+
+	public function test_server_error_is_bad_response(): void {
+		$this->assertSame( 'eu261dc_lookup_bad_response', Flight_Api_Client::parse_response( 503, '', '2026-11-29' )['code'] );
+	}
+}

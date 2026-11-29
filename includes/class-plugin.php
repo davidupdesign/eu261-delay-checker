@@ -53,7 +53,8 @@ final class Plugin {
 		 */
 		$territory = new Eu_Territory( apply_filters( 'eu261dc_eu_country_codes', Eu_Territory::DEFAULT_CODES ) );
 		$engine    = new Rules_Engine( $territory );
-		$rest      = new Rest_Controller( $airports, $checks, $engine, new Rate_Limiter() );
+		$flights   = new Flight_Api_Client( Settings::api_key() );
+		$rest      = new Rest_Controller( $airports, $checks, $engine, new Rate_Limiter(), $flights );
 
 		add_action( 'init', array( $this, 'load_textdomain' ) );
 

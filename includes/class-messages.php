@@ -66,6 +66,27 @@ final class Messages {
 	}
 
 	/**
+	 * Sentence for a flight lookup error. Never mentions keys or provider details.
+	 *
+	 * @param string $code Lookup error code from Flight_Api_Client or Rest_Controller.
+	 */
+	public static function lookup_error( string $code ): string {
+		switch ( $code ) {
+			case 'eu261dc_lookup_not_found':
+				return __( 'We could not find that flight on that date. Live lookup only covers recent flights, so please enter the delay yourself.', 'eu261-delay-checker' );
+			case 'eu261dc_lookup_quota':
+				return __( 'Flight lookup has reached its monthly limit. Please enter the delay yourself.', 'eu261-delay-checker' );
+			case 'eu261dc_lookup_busy':
+				return __( 'Flight lookup is busy. Try again in a minute, or enter the delay yourself.', 'eu261-delay-checker' );
+			case 'eu261dc_lookup_disabled':
+				return __( 'Flight lookup is not set up on this site. Please enter the delay yourself.', 'eu261-delay-checker' );
+			default:
+				// Covers unauthorized, bad_response and unavailable: visitors can't fix any of those.
+				return __( 'Flight lookup is not available right now. Please enter the delay yourself.', 'eu261-delay-checker' );
+		}
+	}
+
+	/**
 	 * The disclaimer shown with every result.
 	 */
 	public static function disclaimer(): string {

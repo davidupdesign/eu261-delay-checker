@@ -54,18 +54,27 @@ final class Rest_Controller {
 	private Rate_Limiter $limiter;
 
 	/**
+	 * AviationStack client.
+	 *
+	 * @var Flight_Api_Client
+	 */
+	private Flight_Api_Client $flights;
+
+	/**
 	 * Creates the controller.
 	 *
 	 * @param Airport_Repository $airports Airports table access.
 	 * @param Check_Repository   $checks   Checks table access.
 	 * @param Rules_Engine       $engine   The EU261 rules engine.
 	 * @param Rate_Limiter       $limiter  Per-visitor rate limits.
+	 * @param Flight_Api_Client  $flights  AviationStack client.
 	 */
-	public function __construct( Airport_Repository $airports, Check_Repository $checks, Rules_Engine $engine, Rate_Limiter $limiter ) {
+	public function __construct( Airport_Repository $airports, Check_Repository $checks, Rules_Engine $engine, Rate_Limiter $limiter, Flight_Api_Client $flights ) {
 		$this->airports = $airports;
 		$this->checks   = $checks;
 		$this->engine   = $engine;
 		$this->limiter  = $limiter;
+		$this->flights  = $flights;
 	}
 
 	/**
@@ -98,6 +107,21 @@ final class Rest_Controller {
 
 		register_rest_route(
 			self::NAMESPACE,
+			'/flight',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'get_flight' ),
+				// Each lookup spends paid API quota, so it needs the page's nonce too.
+				'permission_callback' => array( $this, 'verify_nonce' ),
+				'args'                => array(
+					'number' => self::flight_number_arg( true ),
+					'date'   => self::flight_date_arg( true ),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
 			'/check',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
@@ -123,6 +147,43 @@ final class Rest_Controller {
 
 		return rest_ensure_response(
 			array( 'airports' => array_map( static fn( Airport $a ) => $a->to_array(), $airports ) )
+		);
+	}
+
+	/**
+	 * GET /flight?number=LH2557&date=2026-11-29
+	 *
+	 * @param WP_REST_Request $request The request.
+	 */
+	public function get_flight( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		if ( ! $this->flights->is_configured() ) {
+			return new WP_Error(
+				'eu261dc_lookup_disabled',
+				Messages::lookup_error( 'eu261dc_lookup_disabled' ),
+				array( 'status' => 404 )
+			);
+		}
+
+		if ( ! $this->limiter->hit( 'flight' ) ) {
+			return $this->rate_limited();
+		}
+
+		$flight = $this->flights->lookup( (string) $request['number'], (string) $request['date'] );
+		if ( is_wp_error( $flight ) ) {
+			return $flight;
+		}
+
+		$departure = '' !== $flight['departure_iata'] ? $this->airports->find( $flight['departure_iata'] ) : null;
+		$arrival   = '' !== $flight['arrival_iata'] ? $this->airports->find( $flight['arrival_iata'] ) : null;
+
+		return rest_ensure_response(
+			array_merge(
+				$flight,
+				array(
+					'departure' => $departure?->to_array(),
+					'arrival'   => $arrival?->to_array(),
+				)
+			)
 		);
 	}
 
