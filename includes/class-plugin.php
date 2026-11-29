@@ -42,10 +42,23 @@ final class Plugin {
 		Schema::maybe_upgrade();
 
 		$airports = new Airport_Repository();
+		$checks   = new Check_Repository();
 		$importer = new Airport_Importer( $airports );
 		$cron     = new Cron( $importer );
 
+		/**
+		 * Filters which ISO country codes count as EU261 territory.
+		 *
+		 * @param string[] $codes ISO 3166-1 alpha-2 codes.
+		 */
+		$territory = new Eu_Territory( apply_filters( 'eu261dc_eu_country_codes', Eu_Territory::DEFAULT_CODES ) );
+		$engine    = new Rules_Engine( $territory );
+		$rest      = new Rest_Controller( $airports, $checks, $engine, new Rate_Limiter() );
+
 		add_action( 'init', array( $this, 'load_textdomain' ) );
+
+		// REST API.
+		add_action( 'rest_api_init', array( $rest, 'register_routes' ) );
 
 		// Scheduled jobs.
 		add_action( Cron::IMPORT_HOOK, array( $cron, 'handle_import' ) );
