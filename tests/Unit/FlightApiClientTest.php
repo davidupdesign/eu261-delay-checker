@@ -28,6 +28,23 @@ final class FlightApiClientTest extends TestCase {
 		$this->assertSame( 10, $r['flight']['delay_minutes'] );
 	}
 
+	public function test_requested_flight_number_wins_over_codeshares(): void {
+		// AviationStack lists a flight's codeshares too, often before the flight itself.
+		$r = Flight_Api_Client::parse_response( 200, $this->fixture( 'codeshare' ), '2026-11-28', 'LH400' );
+
+		$this->assertSame( 'LH400', $r['flight']['flight_iata'] );
+		$this->assertSame( 'Lufthansa', $r['flight']['airline'] );
+		$this->assertSame( 0, $r['flight']['delay_minutes'] );
+	}
+
+	public function test_codeshare_number_reports_the_operating_airline(): void {
+		// EU261 looks at the airline flying the plane, not the one that sold the ticket.
+		$r = Flight_Api_Client::parse_response( 200, $this->fixture( 'codeshare' ), '2026-11-28', 'TG7722' );
+
+		$this->assertSame( 'TG7722', $r['flight']['flight_iata'] );
+		$this->assertSame( 'Lufthansa', $r['flight']['airline'] );
+	}
+
 	public function test_delay_computed_from_timestamps_when_missing(): void {
 		$r = Flight_Api_Client::parse_response( 200, $this->fixture( 'no-delay-field' ), '2026-11-29' );
 

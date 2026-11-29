@@ -1,0 +1,29 @@
+{
+	"pagination": { "limit": 100, "offset": 0, "count": 3, "total": 3 },
+	"data": [
+		{
+			"flight_date": "2026-11-28",
+			"flight_status": "landed",
+			"departure": { "airport": "Frankfurt International Airport", "iata": "FRA", "scheduled": "2026-11-28T10:55:00+00:00", "actual": "2026-11-28T11:04:00+00:00", "delay": 9 },
+			"arrival": { "airport": "John F Kennedy International", "iata": "JFK", "scheduled": "2026-11-28T13:35:00+00:00", "actual": "2026-11-28T13:23:00+00:00", "delay": null },
+			"airline": { "name": "Thai Airways", "iata": "TG" },
+			"flight": { "number": "7722", "iata": "TG7722", "codeshared": { "airline_name": "lufthansa", "airline_iata": "lh", "flight_number": "400", "flight_iata": "lh400" } }
+		},
+		{
+			"flight_date": "2026-11-28",
+			"flight_status": "landed",
+			"departure": { "airport": "Frankfurt International Airport", "iata": "FRA", "scheduled": "2026-11-28T10:55:00+00:00", "actual": "2026-11-28T11:04:00+00:00", "delay": 9 },
+			"arrival": { "airport": "John F Kennedy International", "iata": "JFK", "scheduled": "2026-11-28T13:35:00+00:00", "actual": "2026-11-28T13:23:00+00:00", "delay": null },
+			"airline": { "name": "United Airlines", "iata": "UA" },
+			"flight": { "number": "8841", "iata": "UA8841", "codeshared": { "airline_name": "lufthansa", "airline_iata": "lh", "flight_number": "400", "flight_iata": "lh400" } }
+		},
+		{
+			"flight_date": "2026-11-28",
+			"flight_status": "landed",
+			"departure": { "airport": "Frankfurt International Airport", "iata": "FRA", "scheduled": "2026-11-28T10:55:00+00:00", "actual": "2026-11-28T11:04:00+00:00", "delay": 9 },
+			"arrival": { "airport": "John F Kennedy International", "iata": "JFK", "scheduled": "2026-11-28T13:35:00+00:00", "actual": "2026-11-28T13:23:00+00:00", "delay": null },
+			"airline": { "name": "Lufthansa", "iata": "LH" },
+			"flight": { "number": "400", "iata": "LH400", "codeshared": null }
+		}
+	]
+}

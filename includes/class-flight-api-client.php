@@ -121,7 +121,8 @@ final class Flight_Api_Client {
 			$parsed = self::parse_response(
 				(int) wp_remote_retrieve_response_code( $response ),
 				(string) wp_remote_retrieve_body( $response ),
-				$date
+				$date,
+				$flight_iata
 			);
 		}
 
@@ -200,12 +201,13 @@ final class Flight_Api_Client {
 	 * Failures carry only a code: nothing from the provider's body is passed
 	 * on, so nothing it echoes back (such as the key) can reach a visitor.
 	 *
-	 * @param int    $http_code HTTP status code.
-	 * @param string $body      Response body.
-	 * @param string $date      The requested flight date, Y-m-d.
+	 * @param int    $http_code   HTTP status code.
+	 * @param string $body        Response body.
+	 * @param string $date        The requested flight date, Y-m-d.
+	 * @param string $flight_iata The requested flight number, e.g. "LH400".
 	 * @return array{ok: true, flight: array}|array{ok: false, code: string}
 	 */
-	public static function parse_response( int $http_code, string $body, string $date ): array {
+	public static function parse_response( int $http_code, string $body, string $date, string $flight_iata = '' ): array {
 		$json = json_decode( $body, true );
 
 		if ( is_array( $json ) && isset( $json['error']['code'] ) ) {
@@ -230,16 +232,31 @@ final class Flight_Api_Client {
 			return self::failure( 'eu261dc_lookup_bad_response' );
 		}
 
-		foreach ( $json['data'] as $record ) {
-			if ( is_array( $record ) && ( $record['flight_date'] ?? '' ) === $date ) {
-				return array(
-					'ok'     => true,
-					'flight' => self::normalize( $record ),
-				);
+		$on_date = array_values(
+			array_filter(
+				$json['data'],
+				static fn( $record ) => is_array( $record ) && ( $record['flight_date'] ?? '' ) === $date
+			)
+		);
+
+		if ( ! $on_date ) {
+			return self::failure( 'eu261dc_lookup_not_found' );
+		}
+
+		// The response also lists the flight's codeshares (the same plane sold
+		// under other airlines' numbers), so prefer the number the visitor typed.
+		$record = $on_date[0];
+		foreach ( $on_date as $candidate ) {
+			if ( strtoupper( (string) ( $candidate['flight']['iata'] ?? '' ) ) === strtoupper( $flight_iata ) ) {
+				$record = $candidate;
+				break;
 			}
 		}
 
-		return self::failure( 'eu261dc_lookup_not_found' );
+		return array(
+			'ok'     => true,
+			'flight' => self::normalize( $record ),
+		);
 	}
 
 	/**
@@ -263,11 +280,16 @@ final class Flight_Api_Client {
 			}
 		}
 
+		// On a codeshare, EU261 looks at the airline flying the plane, which
+		// AviationStack names (in lower case) under flight.codeshared.
+		$operator = $record['flight']['codeshared']['airline_name'] ?? '';
+		$airline  = '' !== $operator ? ucwords( (string) $operator ) : (string) ( $record['airline']['name'] ?? '' );
+
 		return array(
 			'flight_iata'       => strtoupper( (string) ( $record['flight']['iata'] ?? '' ) ),
 			'date'              => (string) ( $record['flight_date'] ?? '' ),
 			'status'            => (string) ( $record['flight_status'] ?? '' ),
-			'airline'           => (string) ( $record['airline']['name'] ?? '' ),
+			'airline'           => $airline,
 			'departure_iata'    => strtoupper( (string) ( $record['departure']['iata'] ?? '' ) ),
 			'arrival_iata'      => strtoupper( (string) ( $arrival['iata'] ?? '' ) ),
 			'scheduled_arrival' => (string) ( $arrival['scheduled'] ?? '' ),
