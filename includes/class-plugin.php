@@ -41,7 +41,14 @@ final class Plugin {
 	public function boot(): void {
 		Schema::maybe_upgrade();
 
+		$airports = new Airport_Repository();
+		$importer = new Airport_Importer( $airports );
+		$cron     = new Cron( $importer );
+
 		add_action( 'init', array( $this, 'load_textdomain' ) );
+
+		// Scheduled jobs.
+		add_action( Cron::IMPORT_HOOK, array( $cron, 'handle_import' ) );
 	}
 
 	/**
@@ -64,13 +71,14 @@ final class Plugin {
 			array_merge( Settings::defaults(), array( 'webhook_secret' => wp_generate_password( 32, false ) ) )
 		);
 
-		// Cron events are scheduled here from Task 5.
+		Cron::schedule();
 	}
 
 	/**
 	 * Runs once when the plugin is deactivated.
 	 */
 	public static function deactivate(): void {
-		// Cron events are unscheduled here in a later task.
+		// Data is kept; only scheduled events are removed.
+		Cron::unschedule();
 	}
 }

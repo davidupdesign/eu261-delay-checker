@@ -15,7 +15,7 @@ require_once __DIR__ . '/includes/autoload.php';
 EU261_Delay_Checker\Schema::drop();
 
 delete_option( EU261_Delay_Checker\Settings::OPTION );
-delete_option( 'eu261dc_import_status' );
+delete_option( EU261_Delay_Checker\Airport_Importer::STATUS_OPTION );
 
 global $wpdb;
 
@@ -28,6 +28,4 @@ $wpdb->query(
 	)
 );
 
-foreach ( array( 'eu261dc_import_airports', 'eu261dc_cleanup_checks', 'eu261dc_send_webhook' ) as $eu261dc_hook ) {
-	wp_unschedule_hook( $eu261dc_hook );
-}
+EU261_Delay_Checker\Cron::unschedule();
